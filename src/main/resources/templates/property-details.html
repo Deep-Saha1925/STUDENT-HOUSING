@@ -565,7 +565,7 @@
 
                 <div th:unless="${canBook}">
                     <p class="text-muted small mb-0" th:if="${!loggedIn}">
-                        <a th:href="@{/login}">Log in as a student</a> to book this property.
+                        <a th:href="@{/login(role='STUDENT')}">Log in as a student</a> to book this property.
                     </p>
                     <p class="text-muted small mb-0" th:if="${loggedIn and !isStudentViewer}">
                         Only students can book properties.
