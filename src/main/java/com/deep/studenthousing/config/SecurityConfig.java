@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import com.deep.studenthousing.service.CustomUserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -23,8 +24,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           RoleAwareAuthenticationProvider authenticationProvider) throws Exception {
         http
+                .authenticationProvider(authenticationProvider)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/users/register").hasRole("ADMIN")
@@ -42,7 +45,10 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login")
                         .permitAll()
+                        // Reads the Admin / Student / Owner dropdown from the login form.
+                        .authenticationDetailsSource(RoleAuthenticationDetails::new)
                         .successHandler(successHandler)
+                        .failureHandler(new RoleAwareLoginFailureHandler())
                 )
                 .exceptionHandling(ex -> ex
                         .accessDeniedHandler(((request, response, accessDeniedException) -> {
@@ -78,6 +84,12 @@ public class SecurityConfig {
                         .permitAll());
 
         return http.build();
+    }
+
+    @Bean
+    public RoleAwareAuthenticationProvider authenticationProvider(CustomUserDetailsService userDetailsService,
+                                                                  PasswordEncoder passwordEncoder) {
+        return new RoleAwareAuthenticationProvider(userDetailsService, passwordEncoder);
     }
 
     @Bean
