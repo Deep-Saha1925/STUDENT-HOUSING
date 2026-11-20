@@ -96,6 +96,7 @@
 
 ### ⚙️ System Highlights
 - 🔐 Role-based access (STUDENT, OWNER, ADMIN)
+- 🔽 **Role selector on login** (Student / Owner / Admin), verified on the server against the account's real role
 - 🔄 Custom login redirect per role
 - 📅 **Booking system** with an owner-approval workflow (Pending → Confirmed/Cancelled) and double-booking prevention
 - ☁️ Cloudinary auto-delete on property removal
@@ -166,9 +167,30 @@ All pages share a consistent design system using CSS variables, supporting seaml
 
 - Spring Security used for **login, logout, and role-based access control**
 - Roles: `ROLE_STUDENT`, `ROLE_OWNER`, `ROLE_ADMIN`
-- Custom `LoginSuccessHandler` redirects each role to their respective dashboard on login
+- Custom `CustomLoginSuccessHandler` redirects each role to their respective dashboard on login
+- **Role selector on the login page:** a "Login as" dropdown (Student / Owner / Admin) sits above the email and password fields. The choice is **enforced on the server**, not just in the browser (see below)
 - Unauthorized access to protected routes redirects to `/access-denied` instead of the default Whitelabel 403 error
 - A separate `UnauthorizedActionException` + `GlobalExceptionHandler` catches ownership-mismatch actions (e.g. an owner trying to view another owner's bookings) and renders a themed **"Unauthorized"** page instead of a raw stack trace
+
+#### 🔽 How the role-based login works
+
+| Selected in dropdown | Account must be | Lands on |
+|---|---|---|
+| **Student** | `STUDENT` | `/student/dashboard` |
+| **Owner** | `OWNER` | `/properties/owner/{id}` |
+| **Admin** | `ADMIN` | `/admin/dashboard` |
+
+- The form posts a `role` field along with `username` and `password`. `RoleAuthenticationDetails` reads it from the request.
+- `RoleAwareAuthenticationProvider` (extends Spring's `DaoAuthenticationProvider`) verifies the **password first**, then checks that the selected role matches the account's role. If it doesn't, login fails with `RoleMismatchException`. A missing or unknown role value is rejected the same way.
+- Because the role is compared only after the password is verified, the form cannot be used to discover which role an email belongs to.
+- `RoleAwareLoginFailureHandler` sends failures back to `/login`:
+   - `?error=role&role=XYZ` → wrong role for this account (the dropdown keeps the chosen role)
+   - `?error=true&role=XYZ` → wrong email or password
+   - `?error=locked` → too many failed attempts · `?error=csrf` → expired session
+- Wrong-role attempts count towards the existing login rate limit (5 failures / 15 minutes per IP + email).
+- The login page shows a matching message for each case, plus the "Account created!" notice after registering (`/login?message=success`).
+- The Register link is hidden when **Admin** is selected, since admin accounts are never self-registered. The last role used is remembered in the browser (`localStorage`, key `sh-login-role`).
+- Other pages can preselect a role by linking to `/login?role=STUDENT` (e.g. the "Log in as a student" link on the property page).
 
 ### 2️⃣ File Storage
 
@@ -417,6 +439,8 @@ Deleting a user also deletes their reports/issues and messages. Property and boo
 | **Owner** | Add/edit/delete own properties, set Monthly/Daily availability and pricing independently, manage listing availability, upload/remove images (coordinates auto-saved), approve/reject/cancel booking requests, send reports to the admin, receive and answer admin messages |
 | **Admin** | Manage all users and properties, register new users (cannot be deleted), publish notices, handle owner reports (reply, request info, approve/reject, turn into a notice), handle student issues, message any owner |
 
+> **Signing in:** choose your role in the **Login as** dropdown on `/login`. It must match your account's role, otherwise login is refused with a "wrong role" message. The first admin is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD` (see [Running the Project](#️-running-the-project)).
+
 ---
 
 ## 📂 Project Structure
@@ -425,7 +449,7 @@ Deleting a user also deletes their reports/issues and messages. Property and boo
 STUDENT-HOUSING/
 ├── assets/                         # Logo + README screenshots
 ├── src/main/java/com/deep/studenthousing/
-│   ├── config/                     # Security, CSRF, login rate-limit, Cloudinary, i18n, admin seeding
+│   ├── config/                     # Security, role-aware login (RoleAware*, RoleAuthenticationDetails), CSRF, login rate-limit, Cloudinary, i18n, admin seeding
 │   ├── controller/                 # Home, Login, Register, Student, Property, Booking, Admin, Profile, AdminNotice, AdminReport, OwnerReport, AdminComplaint, StudentComplaint
 │   ├── dto/                        # PropertyMapDTO (map pins)
 │   ├── entity/                     # User, Property, PropertyImage, Booking, Notice, Report, ReportMessage, Complaint, ComplaintMessage + enums
@@ -590,7 +614,8 @@ The UI is available in **English** and **Bengali**. Append `?lang=en` or `?lang=
 
 - Role-based access (STUDENT / OWNER / ADMIN) with ownership checks on every owner endpoint (`AccessGuard`)
 - CSRF protection, HTTP-only and SameSite session cookies, CSP and Referrer-Policy headers
-- Login rate limiting (5 failures per 15 minutes per IP + email)
+- Role-checked login: the Student / Owner / Admin dropdown is validated server-side after the password check (`RoleAwareAuthenticationProvider`)
+- Login rate limiting (5 failures per 15 minutes per IP + email), including wrong-role attempts
 - Server-side image validation (type, size, count, file signature)
 - Generic error pages (no stack traces or exception text shown to users)
 - Rate limits, size caps and ownership checks on all report / issue / notice features (see [Notices, Reports & Issues](#-notices-reports--issues))
