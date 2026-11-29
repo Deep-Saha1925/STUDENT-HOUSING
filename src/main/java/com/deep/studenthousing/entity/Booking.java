@@ -22,7 +22,7 @@ public class Booking {
     private Long id;
 
     @ManyToOne
-    @JoinTable(name = "property_id")
+    @JoinColumn(name = "property_id")
     private Property property;
 
     @ManyToOne
