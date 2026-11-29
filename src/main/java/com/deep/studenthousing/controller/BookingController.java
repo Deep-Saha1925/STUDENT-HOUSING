@@ -199,9 +199,16 @@ public class BookingController {
             return "redirect:/access-denied";
         }
 
-        bookingService.cancelBooking(bookingId, requester.getId());
-
         boolean isOwner = requester.getRole() == Role.OWNER;
+        try {
+            bookingService.cancelBooking(bookingId, requester.getId());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            if (isOwner) {
+                return "redirect:/properties/owner/" + requester.getId() + "/bookings/" + propertyId + "?actionError=" + e.getMessage();
+            }
+            return "redirect:/properties/" + propertyId + "?booked=error&reason=" + e.getMessage();
+        }
+
         if (isOwner) {
             return "redirect:/properties/owner/" + requester.getId() + "/bookings/" + propertyId + "?cancelled=true";
         }
