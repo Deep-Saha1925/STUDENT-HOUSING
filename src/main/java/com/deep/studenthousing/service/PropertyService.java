@@ -2,12 +2,15 @@ package com.deep.studenthousing.service;
 
 import com.deep.studenthousing.entity.Property;
 import com.deep.studenthousing.entity.PropertyImage;
+import com.deep.studenthousing.exception.ResourceNotFoundException;
+import com.deep.studenthousing.repository.BookingRepository;
 import com.deep.studenthousing.repository.PropertyImageRepository;
 import com.deep.studenthousing.repository.PropertyRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -19,8 +22,10 @@ public class PropertyService {
     private final ImageUploadService imageUploadService;
     private final PropertyImageRepository propertyImageRepository;
     private final GeoCodingService geoCodingService;
+    private final BookingRepository bookingRepository;
 
-    public PropertyService(PropertyRepository propertyRepository, ImageUploadService imageUploadService, PropertyImageRepository propertyImageRepository, GeoCodingService geoCodingService) {
+    public PropertyService(PropertyRepository propertyRepository, ImageUploadService imageUploadService, PropertyImageRepository propertyImageRepository, GeoCodingService geoCodingService, BookingRepository bookingRepository) {
+        this.bookingRepository = bookingRepository;
         this.propertyRepository = propertyRepository;
         this.imageUploadService = imageUploadService;
         this.propertyImageRepository = propertyImageRepository;
@@ -38,8 +43,6 @@ public class PropertyService {
             }
         }
 
-        System.out.println(property.getLatitude() + " " + property.getLongitude());
-
         propertyRepository.save(property);
     }
 
@@ -53,7 +56,8 @@ public class PropertyService {
     }
 
     public Property findById(Long propertyId) {
-        return propertyRepository.findById(propertyId).get();
+        return propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Property not found."));
     }
 
     public List<Property> findByCityContainingIgnoreCase(String query) {
@@ -110,7 +114,10 @@ public class PropertyService {
     }
 
 
+    @Transactional
     public void deleteById(Long propertyId) {
+        // Bookings point at the property, so they must go first or the database refuses the delete.
+        bookingRepository.deleteByPropertyId(propertyId);
         propertyRepository.deleteById(propertyId);
     }
 }
