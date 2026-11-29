@@ -18,6 +18,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByStudentOrderByStartDateDesc(User student);
 
+    // Used when a property or a user is deleted, so bookings don't block the delete (foreign keys).
+    void deleteByPropertyId(Long propertyId);
+
+    void deleteByStudentId(Long studentId);
+
     // All bookings with a given status across every property owned by this owner —
     // one query, used to build a per-property pending-request indicator on the
     // owner's My Properties dashboard instead of querying per-row.
