@@ -6,7 +6,9 @@ import com.deep.studenthousing.entity.Property;
 import com.deep.studenthousing.entity.RentalType;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.repository.BookingRepository;
+import com.deep.studenthousing.repository.PropertyRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -17,9 +19,11 @@ import java.util.stream.Collectors;
 public class BookingService {
 
     private final BookingRepository bookingRepository;
+    private final PropertyRepository propertyRepository;
 
-    public BookingService(BookingRepository bookingRepository) {
+    public BookingService(BookingRepository bookingRepository, PropertyRepository propertyRepository) {
         this.bookingRepository = bookingRepository;
+        this.propertyRepository = propertyRepository;
     }
 
     public List<Booking> getBookingsForProperty(Long propertyId) {
@@ -47,8 +51,14 @@ public class BookingService {
         return overlaps.isEmpty();
     }
 
-    public Booking createBooking(Property property, User student, RentalType rentalType,
+    @Transactional
+    public Booking createBooking(Property requested, User student, RentalType rentalType,
                                  LocalDate startDate, LocalDate endDate) {
+        // Lock this property's row first. A second request for the same property waits here
+        // until the first one is saved, so its overlap check below sees the first booking.
+        Property property = propertyRepository.findByIdForUpdate(requested.getId())
+                .orElseThrow(() -> new IllegalStateException("This property no longer exists."));
+
         if (rentalType == RentalType.MONTHLY && !property.isAvailableMonthly()) {
             throw new IllegalStateException("This property is not available for monthly rental.");
         }
@@ -73,14 +83,22 @@ public class BookingService {
         return bookingRepository.save(booking);
     }
 
+    @Transactional
     public void approveBooking(Long bookingId, Long ownerId) {
         Booking booking = getOwnedBooking(bookingId, ownerId);
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException("Only pending requests can be approved.");
+        }
         booking.setStatus(BookingStatus.CONFIRMED);
         bookingRepository.save(booking);
     }
 
+    @Transactional
     public void rejectBooking(Long bookingId, Long ownerId) {
         Booking booking = getOwnedBooking(bookingId, ownerId);
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException("Only pending requests can be rejected.");
+        }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
     }
@@ -94,6 +112,7 @@ public class BookingService {
         return booking;
     }
 
+    @Transactional
     public void cancelBooking(Long bookingId, Long requesterId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
@@ -103,6 +122,15 @@ public class BookingService {
 
         if (!isStudent && !isOwner) {
             throw new IllegalStateException("Not authorized to cancel this booking.");
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            throw new IllegalStateException("This booking is already cancelled.");
+        }
+        // A student can only withdraw a request that is still pending; once the owner has
+        // confirmed it, only the owner can cancel it.
+        if (!isOwner && booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending requests can be withdrawn. Please contact the owner to cancel a confirmed booking.");
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
