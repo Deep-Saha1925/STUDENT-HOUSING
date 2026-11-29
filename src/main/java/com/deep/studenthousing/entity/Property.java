@@ -22,6 +22,7 @@ public class Property {
     private Long id;
 
     private String title;
+    @Column(length = 2000)
     private String description;
     private String city;
     private String area;
