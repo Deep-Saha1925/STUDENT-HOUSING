@@ -25,6 +25,7 @@ import com.deep.studenthousing.dto.PropertyMapDTO;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -247,8 +248,16 @@ public class PropertyController {
             @PathVariable Long propertyId,
             Authentication authentication
     ){
-        requireOwnedProperty(ownerId, propertyId, authentication);
+        Property property = requireOwnedProperty(ownerId, propertyId, authentication);
+        List<String> imageUrls = property.getImageUrls() == null
+                ? List.of() : new ArrayList<>(property.getImageUrls());
+
         propertyService.deleteById(propertyId);
+
+        // Remove the photos from Cloudinary only after the listing is really gone.
+        for (String url : imageUrls) {
+            imageUploadService.deleteImage(url);
+        }
 
         return "redirect:/properties/owner/" + ownerId;
     }
@@ -260,6 +269,11 @@ public class PropertyController {
                                  @RequestParam(value = "images", required = false) MultipartFile[] images,
                                  Authentication authentication) throws IOException {
         Property property = requireOwnedProperty(ownerId, propertyId, authentication);
+
+        String oldCity = property.getCity();
+        String oldArea = property.getArea();
+        Double oldLat = property.getLatitude();
+        Double oldLng = property.getLongitude();
 
         // Update fields
         property.setTitle(updatedProperty.getTitle());
@@ -281,6 +295,17 @@ public class PropertyController {
         property.setLatitude(updatedProperty.getLatitude());
         property.setLongitude(updatedProperty.getLongitude());
         sanitizeAndNormalize(property);
+
+        // The form always sends back the old coordinates. If the owner moved the listing to a
+        // different city/area and did not press "Use My Current Location", those coordinates
+        // are stale: clear them so PropertyService.save() geocodes the new place.
+        boolean placeChanged = !sameText(oldCity, property.getCity()) || !sameText(oldArea, property.getArea());
+        boolean coordsUntouched = java.util.Objects.equals(oldLat, property.getLatitude())
+                && java.util.Objects.equals(oldLng, property.getLongitude());
+        if (placeChanged && coordsUntouched) {
+            property.setLatitude(null);
+            property.setLongitude(null);
+        }
 
         // Handle new image uploads
         if (images != null && images.length > 0 && !images[0].isEmpty()) {
@@ -355,6 +380,12 @@ public class PropertyController {
             property.setLongitude(null);
         }
         normalizeRentalFields(property);
+    }
+
+    private boolean sameText(String a, String b) {
+        String x = a == null ? "" : a.trim();
+        String y = b == null ? "" : b.trim();
+        return x.equalsIgnoreCase(y);
     }
 
     private String requireText(String value, String label, int maxLength) {
