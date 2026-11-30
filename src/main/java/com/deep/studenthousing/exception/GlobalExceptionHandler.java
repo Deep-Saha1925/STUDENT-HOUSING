@@ -20,6 +20,13 @@ public class GlobalExceptionHandler {
         return "error-page";
     }
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleNotFound(ResourceNotFoundException ex, Model model){
+        model.addAttribute("errorMessage", ex.getMessage());
+        return "error-page";
+    }
+
     // Validation problems we raise ourselves (e.g. "Title is required.") are safe to show.
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
