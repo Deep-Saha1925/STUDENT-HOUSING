@@ -3,6 +3,7 @@ package com.deep.studenthousing.service;
 import com.deep.studenthousing.entity.Property;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.exception.UserNotFoundException;
+import com.deep.studenthousing.repository.BookingRepository;
 import com.deep.studenthousing.repository.PropertyRepository;
 import com.deep.studenthousing.repository.UserRepository;
 import org.springframework.data.domain.Page;
@@ -21,8 +22,10 @@ public class UserService {
     private final UserRepository userRepository;
     private final PropertyRepository propertyRepository;
     private final CloudinaryService cloudinaryService;
+    private final BookingRepository bookingRepository;
 
-    public UserService(UserRepository userRepository, PropertyRepository propertyRepository, CloudinaryService cloudinaryService) {
+    public UserService(UserRepository userRepository, PropertyRepository propertyRepository, CloudinaryService cloudinaryService, BookingRepository bookingRepository) {
+        this.bookingRepository = bookingRepository;
         this.userRepository = userRepository;
         this.propertyRepository = propertyRepository;
         this.cloudinaryService = cloudinaryService;
@@ -55,12 +58,20 @@ public class UserService {
 
         User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found!!"));
 
-        String folderPath = "owner_" + user.getId();
+        // Uploads live under student-housing/owner_<id>/ (see ImageUploadService).
+        String folderPath = "student-housing/owner_" + user.getId();
 
         try{
             cloudinaryService.deleteFolder(folderPath);
         } catch (Exception e) {
             System.out.println("Failed to delete Cloudinary folder: " + e.getMessage());
+        }
+
+        // Bookings reference both students and properties; remove them first so the
+        // database does not refuse to delete the user (or the user's listings).
+        bookingRepository.deleteByStudentId(id);
+        for (Property p : propertyRepository.findByOwner(user)) {
+            bookingRepository.deleteByPropertyId(p.getId());
         }
 
         userRepository.delete(user);
