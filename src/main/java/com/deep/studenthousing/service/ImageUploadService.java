@@ -88,11 +88,31 @@ public class ImageUploadService {
 
     public void deleteImage(String imageUrl) {
         try {
-            // Extract public_id from Cloudinary URL
-            String publicId = imageUrl.substring(imageUrl.lastIndexOf("/") + 1, imageUrl.lastIndexOf("."));
-            cloudinary.uploader().destroy("student-housing/" + publicId, ObjectUtils.emptyMap());
+            String publicId = extractPublicId(imageUrl);
+            if (publicId == null) {
+                return;   // not a Cloudinary URL we understand: nothing to delete
+            }
+            cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Cloudinary's public_id is the whole path after "/upload/[v123/]", without the file extension,
+     * e.g. .../upload/v17/student-housing/owner_1/property_2/abc.jpg -> student-housing/owner_1/property_2/abc
+     * (the old code only kept "abc", so nothing was ever deleted).
+     */
+    static String extractPublicId(String url) {
+        if (url == null) return null;
+        int i = url.indexOf("/upload/");
+        if (i < 0) return null;
+        String path = url.substring(i + "/upload/".length());
+        int q = path.indexOf('?');
+        if (q >= 0) path = path.substring(0, q);
+        path = path.replaceFirst("^v\\d+/", "");
+        int dot = path.lastIndexOf('.');
+        if (dot > path.lastIndexOf('/')) path = path.substring(0, dot);
+        return path.isEmpty() ? null : path;
     }
 }
