@@ -45,10 +45,7 @@ public class SearchController {
         }
         gender = normalizeGender(gender, session);
 
-        Double rent = null;
-        if (rentStr != null && !rentStr.trim().isEmpty()) {
-            rent = Double.parseDouble(rentStr);
-        }
+        Double rent = parseRent(rentStr);
 
         // Call service
         List<Property> properties = propertyService.searchProperties(city, rent, rentalType, gender)
@@ -86,10 +83,7 @@ public class SearchController {
         }
         gender = normalizeGender(gender, session);
 
-        Double rent = null;
-        if (rentStr != null && !rentStr.trim().isEmpty()) {
-            rent = Double.parseDouble(rentStr);
-        }
+        Double rent = parseRent(rentStr);
 
         // Calling service
         List<Property> properties = propertyService.searchProperties(city, rent, rentalType, gender)
@@ -109,6 +103,17 @@ public class SearchController {
 
         model.addAttribute("properties", properties);
         return "fragments/property-list :: propertyList";
+    }
+
+    // A blank or non-numeric rent means "no rent filter" instead of crashing the page.
+    private Double parseRent(String rentStr) {
+        if (rentStr == null || rentStr.isBlank()) return null;
+        try {
+            double value = Double.parseDouble(rentStr.trim());
+            return (Double.isNaN(value) || Double.isInfinite(value) || value < 0) ? null : value;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     // Distinguishes "no gender param at all" (e.g. the bare /student-search
