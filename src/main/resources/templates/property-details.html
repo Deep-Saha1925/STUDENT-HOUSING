@@ -599,14 +599,17 @@
                     <div class="owner-icon"><i class="bi bi-person"></i></div>
                     <span class="owner-value" th:text="${property.owner.fullName}"></span>
                 </div>
-                <div class="owner-row">
+                <div class="owner-row" th:if="${loggedIn}">
                     <div class="owner-icon"><i class="bi bi-envelope"></i></div>
                     <span class="owner-value" th:text="${property.owner.email}"></span>
                 </div>
-                <div class="owner-row" th:if="${property.owner.phone}">
+                <div class="owner-row" th:if="${loggedIn and property.owner.phone}">
                     <div class="owner-icon"><i class="bi bi-telephone-fill"></i></div>
                     <span class="owner-value" th:text="${property.owner.phone}"></span>
                 </div>
+                <p class="text-muted small mb-0" th:unless="${loggedIn}">
+                    <a th:href="@{/login}">Log in</a> to see the owner's contact details.
+                </p>
             </div>
 
         </div>

@@ -437,6 +437,18 @@
         <p>Click any row to view a user's profile</p>
     </div>
 
+    <div th:if="${param.success != null and param.success[0] == 'updated'}" class="alert alert-success py-2">User updated.</div>
+    <div th:if="${param.success != null and param.success[0] == 'deleted'}" class="alert alert-success py-2">User deleted.</div>
+    <div th:if="${param.error != null}" class="alert alert-danger py-2" th:switch="${param.error[0]}">
+        <span th:case="'emailTaken'">That email is already used by another account.</span>
+        <span th:case="'weakPassword'">Password must be 8-72 characters.</span>
+        <span th:case="'selfDelete'">You cannot delete your own account.</span>
+        <span th:case="'adminDelete'">Admin accounts cannot be deleted.</span>
+        <span th:case="'lastAdmin'">There must always be at least one admin, so this role cannot be changed.</span>
+        <span th:case="'invalidInput'">Please enter a valid name, email, phone number and role.</span>
+        <span th:case="*">Something went wrong. Please try again.</span>
+    </div>
+
     <div class="dash-card">
 
         <!-- ── Desktop: table view ── -->
