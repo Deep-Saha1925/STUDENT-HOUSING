@@ -136,7 +136,7 @@ public class BookingController {
         } catch (DateTimeParseException e) {
             return "redirect:/properties/" + id + "?booked=error&reason=Please choose valid dates.";
         }
-        if (startDate.isBefore(LocalDate.now()) || endDate.isBefore(startDate)
+        if (startDate.isBefore(LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))) || endDate.isBefore(startDate)
                 || startDate.plusYears(2).isBefore(endDate)) {
             return "redirect:/properties/" + id + "?booked=error&reason=Please choose valid dates.";
         }

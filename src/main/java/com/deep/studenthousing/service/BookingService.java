@@ -18,6 +18,9 @@ import java.util.stream.Collectors;
 @Service
 public class BookingService {
 
+    // Stops one student from tying up many calendars with requests nobody has answered yet.
+    private static final int MAX_PENDING_PER_STUDENT = 5;
+
     private final BookingRepository bookingRepository;
     private final PropertyRepository propertyRepository;
 
@@ -58,6 +61,11 @@ public class BookingService {
         // until the first one is saved, so its overlap check below sees the first booking.
         Property property = propertyRepository.findByIdForUpdate(requested.getId())
                 .orElseThrow(() -> new IllegalStateException("This property no longer exists."));
+
+        if (bookingRepository.countByStudentAndStatus(student, BookingStatus.PENDING) >= MAX_PENDING_PER_STUDENT) {
+            throw new IllegalStateException("You already have " + MAX_PENDING_PER_STUDENT
+                    + " pending booking requests. Please wait for the owners to respond or withdraw one first.");
+        }
 
         if (rentalType == RentalType.MONTHLY && !property.isAvailableMonthly()) {
             throw new IllegalStateException("This property is not available for monthly rental.");
