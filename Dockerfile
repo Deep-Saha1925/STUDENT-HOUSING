@@ -27,4 +27,8 @@ COPY --from=build /app/target/student-housing-0.0.1-SNAPSHOT.jar app.jar
 # to via server.port=${PORT:8080}.
 EXPOSE 8080
 
+# Run as an unprivileged user so a bug in the app cannot act as root inside the container.
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
 ENTRYPOINT ["java", "-jar", "app.jar"]
