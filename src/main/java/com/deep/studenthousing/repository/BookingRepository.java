@@ -23,6 +23,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     void deleteByStudentId(Long studentId);
 
+    long countByStudentAndStatus(User student, BookingStatus status);
+
     // All bookings with a given status across every property owned by this owner —
     // one query, used to build a per-property pending-request indicator on the
     // owner's My Properties dashboard instead of querying per-row.
