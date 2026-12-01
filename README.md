@@ -6,7 +6,7 @@
 <h3>A web-based platform for students, owners, and administrators</h3>
 
 [![Java](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=java)](https://www.java.com)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-blue?style=flat-square&logo=postgresql)](https://neon.tech)
 [![Thymeleaf](https://img.shields.io/badge/Thymeleaf-3.x-darkgreen?style=flat-square&logo=thymeleaf)](https://www.thymeleaf.org)
 [![Cloudinary](https://img.shields.io/badge/Cloudinary-Image%20Storage-3448C5?style=flat-square&logo=cloudinary)](https://cloudinary.com)
@@ -45,8 +45,8 @@
 - 🏷️ See at a glance whether a listing is Monthly, Daily, or both
 - 📅 **Book a property** with a live availability calendar — pick a date range for daily stays, or a move-in date + duration for monthly stays
 - 📑 **My Bookings** — track every booking request (Pending / Confirmed / Cancelled), split by Monthly and Daily
-- ↩️ Withdraw a booking request while it's still pending
-- 📞 Owner contact info on property page
+- ↩️ Withdraw a booking request while it's still pending (up to 5 pending requests at a time)
+- 📞 Owner contact details on the property page (shown to logged-in users only)
 - 🏠 User-friendly dashboard
 - 🚨 **Raise an issue** about a property you have an *approved* booking for (cleanliness, safety, overcharging, not as advertised, owner behaviour, other) and follow the admin's replies in a thread
 - 🔴 **Unread-reply badge** on the "My Issues" card; status moves New → Under review → Sent to owner → Resolved / Dismissed
@@ -66,7 +66,7 @@
 - ✅ **Approve or reject booking requests** from students, per property
 - 🔔 **Pending-request notification badge** on the My Properties dashboard — see at a glance which properties have requests waiting
 - 🚫 Cancel a confirmed booking if needed
-- 🌐 **Auto-geocoding** — GPS coordinates saved automatically from city + area on property save
+- 🌐 **Auto-geocoding** — GPS coordinates saved automatically from city + area on property save, and refreshed when you change the city or area
 - 🚩 **Send reports to the admin** (service down / maintenance, property issue, booking or tenant dispute, other), optionally linked to one of your properties
 - 💬 **Two-way report thread** — answer the admin when they ask for more info, and follow the status New → Under review → Need info → Approved / Rejected
 - 🔴 **Unread-reply badge** on the Reports button when the admin has answered
@@ -81,7 +81,8 @@
 - 📊 Dashboard cards for Users, Properties, Register User
 - 👥 View all registered users (paginated table)
 - ✏️ Edit or delete any user
-- 🚫 Admins cannot be deleted
+- 🚫 Admin accounts cannot be deleted, and the last admin cannot be demoted
+- ✅ Clear success / error messages on the Users page (email taken, weak password, invalid input, ...)
 - 🏘️ View all properties (paginated table)
 - 🚷 Access denied page for unauthorized routes
 - 📣 **Notices** — post announcements (Info / Warning / Urgent) for everyone, students only or owners only, with optional auto-hide time
@@ -98,8 +99,8 @@
 - 🔐 Role-based access (STUDENT, OWNER, ADMIN)
 - 🔽 **Role selector on login** (Student / Owner / Admin), verified on the server against the account's real role
 - 🔄 Custom login redirect per role
-- 📅 **Booking system** with an owner-approval workflow (Pending → Confirmed/Cancelled) and double-booking prevention
-- ☁️ Cloudinary auto-delete on property removal
+- 📅 **Booking system** with an owner-approval workflow (Pending → Confirmed/Cancelled), status checks on every change, and double-booking prevention (the property row is locked while a booking is created)
+- ☁️ Cloudinary auto-delete when a photo, a property or an owner account is removed
 - 🌙 Light / dark mode with `localStorage` persistence
 - 📱 Bootstrap 5 responsive layout
 - 🚫 Custom 403, "Unauthorized," and general error pages
@@ -123,7 +124,7 @@
 | Technology | Version | Purpose |
 |---|---|---|
 | Java | 17 | Core language |
-| Spring Boot + MVC | 3.x | REST API & MVC framework |
+| Spring Boot + MVC | 3.5 | REST API & MVC framework |
 | Spring Security | 6.x | Role-based access control |
 | Spring Data JPA | — | ORM & repository layer |
 | PostgreSQL (Neon) | — | Cloud-hosted persistent data storage |
@@ -184,9 +185,9 @@ All pages share a consistent design system using CSS variables, supporting seaml
 - `RoleAwareAuthenticationProvider` (extends Spring's `DaoAuthenticationProvider`) verifies the **password first**, then checks that the selected role matches the account's role. If it doesn't, login fails with `RoleMismatchException`. A missing or unknown role value is rejected the same way.
 - Because the role is compared only after the password is verified, the form cannot be used to discover which role an email belongs to.
 - `RoleAwareLoginFailureHandler` sends failures back to `/login`:
-   - `?error=role&role=XYZ` → wrong role for this account (the dropdown keeps the chosen role)
-   - `?error=true&role=XYZ` → wrong email or password
-   - `?error=locked` → too many failed attempts · `?error=csrf` → expired session
+    - `?error=role&role=XYZ` → wrong role for this account (the dropdown keeps the chosen role)
+    - `?error=true&role=XYZ` → wrong email or password
+    - `?error=locked` → too many failed attempts · `?error=csrf` → expired session
 - Wrong-role attempts count towards the existing login rate limit (5 failures / 15 minutes per IP + email).
 - The login page shows a matching message for each case, plus the "Account created!" notice after registering (`/login?message=success`).
 - The Register link is hidden when **Admin** is selected, since admin accounts are never self-registered. The last role used is remembered in the browser (`localStorage`, key `sh-login-role`).
@@ -195,7 +196,8 @@ All pages share a consistent design system using CSS variables, supporting seaml
 ### 2️⃣ File Storage
 
 - Images uploaded to **Cloudinary**
-- When properties are deleted, images are also automatically removed from Cloudinary
+- When a single photo is deleted, or a property is deleted, its images are removed from Cloudinary too (the full `student-housing/owner_<id>/property_<id>/…` path is used as the public ID)
+- Deleting an owner account removes that owner's whole `student-housing/owner_<id>/` folder (matched exactly, so owner 1 never touches owner 10)
 
 ### 3️⃣ Database — Neon PostgreSQL (Cloud)
 
@@ -203,6 +205,13 @@ All pages share a consistent design system using CSS variables, supporting seaml
 - Data is accessible from **any machine** without local setup
 - Hibernate auto-creates and manages tables via `ddl-auto=update`
 - New columns/tables (rental types, bookings) use `columnDefinition` defaults so schema migrations backfill existing rows safely instead of failing on `NOT NULL` constraints
+- Some changes cannot be done by `ddl-auto=update` (it never changes or drops existing columns). Those are written as plain SQL scripts in `db/manual/` and run **by hand, before deploying the matching code**, ideally on a Neon branch first. They are deliberately not in `src/main/resources/db/migration/`, so Flyway will not pick them up if it is added later.
+
+| Script | What it does |
+|---|---|
+| `db/manual/2026-11-30-batch1.sql` | Moves the booking → property link from a separate `property_id` table into a normal `bookings.property_id` column, and widens `properties.description` to 2000 characters |
+
+- Email lookups are case-insensitive. Before relying on that in an old database, check for duplicates: `SELECT lower(email), count(*) FROM users GROUP BY 1 HAVING count(*) > 1;` (it should return no rows)
 
 ### 4️⃣ Rental Types & Booking System
 
@@ -215,6 +224,15 @@ Each property can independently offer **Monthly rent, Daily rent, or both**, eac
 - The **owner** reviews requests on their property's Bookings page and **Approves** (→ `CONFIRMED`) or **Rejects** (→ `CANCELLED`) each one
 - A red, pulsing **notification badge** on the owner's My Properties dashboard shows the pending-request count per property
 - Students track all their requests on **My Bookings**, split into Monthly and Daily sections, and can **withdraw** a request while it's still pending (not once it's confirmed)
+
+**Booking rules enforced on the server:**
+
+- Only a `PENDING` request can be approved or rejected; an already cancelled or confirmed booking cannot be changed that way
+- A student can only withdraw a pending request. Once confirmed, only the owner can cancel it. A booking that is already cancelled cannot be cancelled again
+- The property row is locked while a booking is created, so two simultaneous requests for the same dates cannot both succeed
+- A student can have at most **5 pending requests** at once, so one account cannot block many calendars
+- "Not in the past" is checked in Indian time (`Asia/Kolkata`)
+- Deleting a property (or a user) also deletes the related bookings, so the database never refuses the delete
 
 **Calendar UI — different behavior per rental type:**
 
@@ -235,7 +253,7 @@ The platform features a **smart two-mode search system**:
 **Mode 2 — Find Near Me (GPS)**
 
 - Student clicks "Find Near Me" — browser requests location permission
-- Student can choose search radius: 2 / 5 / 10 / 20 km
+- Student can choose search radius: 2 / 5 / 10 / 20 km (the server accepts 0.5–50 km and rejects impossible coordinates)
 - **Step 1 (GPS):** Haversine formula query finds properties with stored coordinates within the chosen radius, sorted by distance
 - **Step 2 (Fallback):** If no GPS results, reverse geocoding via Nominatim converts the student's coordinates to a city/area name, then falls back to text-based matching
 - This ensures results are always returned even when properties don't have GPS coordinates yet
@@ -256,6 +274,8 @@ Both modes share the same filter set — **rental type** (Monthly / Daily / Any)
 **Auto-Geocoding on Property Save**
 
 - When an owner saves a property, `GeoCodingService` automatically calls the Nominatim API to convert `city + area` into `latitude` + `longitude`
+- If an owner later changes the city or area (without using the GPS button), the old coordinates are cleared and the new place is geocoded on save
+- Nominatim's usage policy is respected: lookups are cached in memory, spaced at least ~1.1 seconds apart, and time out after a few seconds
 - Coordinates are stored silently — owners never need to enter GPS data manually
 - As more properties are saved, GPS-based search coverage improves automatically
 
@@ -292,7 +312,7 @@ Both modes share the same filter set — **rental type** (Monthly / Daily / Any)
 | Add Property | `add-property.html` | `/properties/owner/{id}/add` | 🏠 OWNER |
 | Edit Property | `edit-property.html` | `/properties/owner/{id}/edit/{pid}` | 🏠 OWNER |
 | Property Bookings | `property-bookings.html` | `/properties/owner/{id}/bookings/{pid}` | 🏠 OWNER |
-| Property Details & Booking | `property-details.html` | `/properties/{id}` | 🔒 Auth |
+| Property Details & Booking | `property-details.html` | `/properties/{id}` | 🌐 Everyone (owner contact details: logged-in users only) |
 | Book a Property | — | `POST /properties/{id}/book` | 🎓 STUDENT |
 | Approve Booking | — | `POST /properties/bookings/{id}/approve` | 🏠 OWNER |
 | Reject Booking | — | `POST /properties/bookings/{id}/reject` | 🏠 OWNER |
@@ -427,7 +447,7 @@ Tables are created by Hibernate (`ddl-auto=update`):
 | `reports`, `report_messages` | Owner reports and admin→owner messages (`reports.started_by_admin` marks the latter) |
 | `complaints`, `complaint_messages` | Student issues |
 
-Deleting a user also deletes their reports/issues and messages. Property and booking links are stored as plain id + title snapshot (no foreign keys), so deleting a property never fails because of an old report or issue. Admin-message statuses reuse the existing `ReportStatus` values on purpose: adding a new enum value to an existing column can be rejected by the database check constraint that Hibernate creates.
+Deleting a user also deletes their reports/issues and messages, and their bookings (as a student, and on any property they own). Property and booking links are stored as plain id + title snapshot (no foreign keys), so deleting a property never fails because of an old report or issue. A deleted property also removes its bookings and its Cloudinary photos. Admin-message statuses reuse the existing `ReportStatus` values on purpose: adding a new enum value to an existing column can be rejected by the database check constraint that Hibernate creates.
 
 ---
 
@@ -455,14 +475,17 @@ STUDENT-HOUSING/
 │   ├── entity/                     # User, Property, PropertyImage, Booking, Notice, Report, ReportMessage, Complaint, ComplaintMessage + enums
 │   ├── exception/                  # GlobalExceptionHandler, UnauthorizedActionException, ...
 │   ├── repository/                 # Spring Data JPA repositories (incl. Haversine query)
+│   ├── util/                       # InputRules (shared email / phone checks)
 │   └── service/                    # Property, Booking, User, GeoCoding, ImageUpload, AccessGuard, Notice, Report, Complaint, TextSanitizer
 ├── src/main/resources/
 │   ├── templates/                  # Thymeleaf pages + fragments/
 │   ├── static/                     # favicon, logo
 │   ├── application.properties
 │   └── messages.properties / messages_bn.properties   # English / Bengali
+├── db/manual/                      # SQL scripts run by hand on the database (see Database)
 ├── env.example                     # Template for your local .env
-├── Dockerfile                      # Multi-stage build (Maven -> JRE-alpine)
+├── .dockerignore                   # Keeps .env, target/ and .git out of the Docker build
+├── Dockerfile                      # Multi-stage build (Maven -> JRE-alpine), runs as non-root
 ├── SECURITY-FIXES.md               # Security audit notes
 └── pom.xml
 ```
@@ -600,13 +623,13 @@ docker build -t student-housing .
 docker run -p 8080:8080 --env-file .env student-housing
 ```
 
-The Dockerfile uses a multi-stage build (Maven build, then a small JRE-only image). It also works on hosts such as Render, which set `PORT` automatically.
+The Dockerfile uses a multi-stage build (Maven build, then a small JRE-only image) and runs the app as a non-root user. It also works on hosts such as Render, which set `PORT` automatically. Behind a proxy such as Render, `server.forward-headers-strategy=native` is set so the app sees the real HTTPS scheme and client IP.
 
 ---
 
 ## 🌐 Language Support
 
-The UI is available in **English** and **Bengali**. Append `?lang=en` or `?lang=bn` to any URL to switch. Text lives in `messages.properties` and `messages_bn.properties`.
+The **owner pages** (add / edit property, My Properties, property bookings) are available in **English** and **Bengali**. Append `?lang=en` or `?lang=bn` to any URL to switch. Text lives in `messages.properties` and `messages_bn.properties`. The other pages are English only for now (see future improvements).
 
 ---
 
@@ -615,7 +638,14 @@ The UI is available in **English** and **Bengali**. Append `?lang=en` or `?lang=
 - Role-based access (STUDENT / OWNER / ADMIN) with ownership checks on every owner endpoint (`AccessGuard`)
 - CSRF protection, HTTP-only and SameSite session cookies, CSP and Referrer-Policy headers
 - Role-checked login: the Student / Owner / Admin dropdown is validated server-side after the password check (`RoleAwareAuthenticationProvider`)
-- Login rate limiting (5 failures per 15 minutes per IP + email), including wrong-role attempts
+- Login rate limiting (5 failures per 15 minutes per real client IP + email), including wrong-role attempts
+- Emails are lower-cased and matched case-insensitively; emails and phone numbers are validated on sign-up and when an admin creates or edits a user (`InputRules`)
+- Admin protection: admin accounts cannot be deleted from the UI and the last admin cannot be demoted
+- Booking abuse limits: max 5 pending requests per student, status checks on approve / reject / cancel, row lock against double booking
+- Nearby search inputs are validated (coordinates, radius 0.5–50 km) and admin page sizes are capped at 50
+- Owner email and phone are shown to logged-in users only
+- The Docker container runs as a non-root user
+- Spring Boot is kept on a supported patch release (currently 3.5.16)
 - Server-side image validation (type, size, count, file signature)
 - Generic error pages (no stack traces or exception text shown to users)
 - Rate limits, size caps and ownership checks on all report / issue / notice features (see [Notices, Reports & Issues](#-notices-reports--issues))
@@ -634,9 +664,14 @@ The **Student Housing Management System** brings students, owners, and admins on
 - Online payments for bookings
 - Reviews and ratings for properties
 - Email / SMS notifications for booking updates, report replies and student issues
-- Bengali translations for the notice / report / issue pages
+- Bengali translations for all pages except the owner pages
 - Pagination for the admin inboxes
-- Flyway/Liquibase migrations instead of `ddl-auto=update`
+- Flyway/Liquibase migrations instead of `ddl-auto=update` and hand-run SQL
+- Password change and "forgot password"
+- Auto-expire pending booking requests that the owner never answers
+- Pass error messages with flash attributes instead of URL parameters
+- Move inline CSS/JS into static files and tighten the Content-Security-Policy
+- Automated tests (booking rules, access checks) and an upgrade to Spring Boot 4.x
 
 <div align="center">
 
