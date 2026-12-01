@@ -3,6 +3,7 @@ package com.deep.studenthousing.controller;
 import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.service.UserService;
+import com.deep.studenthousing.util.InputRules;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,7 +43,22 @@ public class UserController {
     @PostMapping("/register")
     public String register(@ModelAttribute("user") User user, Authentication authentication, Model model) {
 
-        if(userService.findByEmail(user.getEmail()) != null){
+        String email = InputRules.normalizeEmail(user.getEmail());
+        String fullName = user.getFullName() == null ? "" : user.getFullName().trim();
+        String phone = user.getPhone() == null ? "" : user.getPhone().trim();
+        if (!InputRules.isValidEmail(email)) {
+            model.addAttribute("errorMessage", "Please enter a valid email address.");
+            return "error-page";
+        }
+        if (fullName.isEmpty() || fullName.length() > 100 || !InputRules.isValidPhone(phone)) {
+            model.addAttribute("errorMessage", "Please enter a valid name and phone number.");
+            return "error-page";
+        }
+        user.setEmail(email);
+        user.setFullName(fullName);
+        user.setPhone(phone);
+
+        if(userService.findByEmail(email) != null){
             model.addAttribute("errorMessage", "Email already exists.");
             return "error-page";
         }

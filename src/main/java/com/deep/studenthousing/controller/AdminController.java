@@ -1,11 +1,13 @@
 package com.deep.studenthousing.controller;
 
 import com.deep.studenthousing.entity.Property;
+import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.service.ComplaintService;
 import com.deep.studenthousing.service.PropertyService;
 import com.deep.studenthousing.service.ReportService;
 import com.deep.studenthousing.service.UserService;
+import com.deep.studenthousing.util.InputRules;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.Authentication;
@@ -56,6 +58,8 @@ public class AdminController {
             @RequestParam(defaultValue = "5") int size,
             Model model) {
 
+        page = Math.max(page, 0);
+        size = Math.min(Math.max(size, 1), 50);   // ?size=100000 must not load the whole table
         Page<User> userPage = userService.findAll(page, size);
 
         model.addAttribute("users", userPage.getContent());
@@ -72,6 +76,8 @@ public class AdminController {
             Model model)
     {
 
+        page = Math.max(page, 0);
+        size = Math.min(Math.max(size, 1), 50);
         Page<Property> propertyPage = propertyService.findAll(page, size);
 
         model.addAttribute("properties", propertyPage.getContent());
@@ -92,7 +98,19 @@ public class AdminController {
     public String updateUser(@PathVariable Long id, @ModelAttribute User updatedUser) {
         User user = userService.findById(id);
         if(user != null){
-            User sameEmail = userService.findByEmail(updatedUser.getEmail());
+            String email = InputRules.normalizeEmail(updatedUser.getEmail());
+            String fullName = updatedUser.getFullName() == null ? "" : updatedUser.getFullName().trim();
+            String phone = updatedUser.getPhone() == null ? "" : updatedUser.getPhone().trim();
+            if (!InputRules.isValidEmail(email) || fullName.isEmpty() || fullName.length() > 100
+                    || !InputRules.isValidPhone(phone) || updatedUser.getRole() == null) {
+                return "redirect:/admin/users?error=invalidInput";
+            }
+            // Never leave the site without an admin.
+            if (user.getRole() == Role.ADMIN && updatedUser.getRole() != Role.ADMIN
+                    && userService.countAdmins() <= 1) {
+                return "redirect:/admin/users?error=lastAdmin";
+            }
+            User sameEmail = userService.findByEmail(email);
             if (sameEmail != null && !sameEmail.getId().equals(id)) {
                 return "redirect:/admin/users?error=emailTaken";
             }
@@ -100,9 +118,9 @@ public class AdminController {
                     && (updatedUser.getPassword().length() < 8 || updatedUser.getPassword().length() > 72)) {
                 return "redirect:/admin/users?error=weakPassword";
             }
-            user.setFullName(updatedUser.getFullName());
-            user.setEmail(updatedUser.getEmail());
-            user.setPhone(updatedUser.getPhone());
+            user.setFullName(fullName);
+            user.setEmail(email);
+            user.setPhone(phone);
             user.setRole(updatedUser.getRole());
             if(updatedUser.getPassword() != null && !updatedUser.getPassword().isEmpty()){
                 user.setPassword(passwordEncoder.encode(updatedUser.getPassword()));
@@ -120,6 +138,10 @@ public class AdminController {
         if (currentAdmin.getId().equals(id)) {
             // Prevent deleting self
             return "redirect:/admin/users?error=selfDelete";
+        }
+        if (userService.findById(id).getRole() == Role.ADMIN) {
+            // Admin accounts are never deleted from the UI (as the README says).
+            return "redirect:/admin/users?error=adminDelete";
         }
         userService.deleteById(id);
         return "redirect:/admin/users?success=deleted";
