@@ -3,6 +3,8 @@ package com.deep.studenthousing.repository;
 import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -11,7 +13,11 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    User findByEmail(String email);
+    // Case-insensitive, so existing accounts saved as "Name@Mail.com" still match "name@mail.com".
+    @Query("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)")
+    User findByEmail(@Param("email") String email);
+
+    long countByRole(Role role);
 
     Optional<User> findFirstByRole(Role role);
 
