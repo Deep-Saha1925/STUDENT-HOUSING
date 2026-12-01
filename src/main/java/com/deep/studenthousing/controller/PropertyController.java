@@ -85,6 +85,11 @@ public class PropertyController {
             model.addAttribute("loginRequired", true);
             return "fragments/property-list :: propertyList";
         }
+        if (!validCoordinates(lat, lng)) {
+            model.addAttribute("properties", List.of());
+            return "fragments/property-list :: propertyList";
+        }
+        radius = clampRadius(radius);
         try {
             List<Property> nearby = propertyService.findNearBy(lat, lng, radius,
                     cleanRentalType(rentalType), parseRent(rentStr), cleanGender(gender));
@@ -98,6 +103,17 @@ public class PropertyController {
             model.addAttribute("properties", List.of());
             return "fragments/property-list :: propertyList";
         }
+    }
+
+    // Reject impossible coordinates and keep the radius sane, so nobody can force huge scans
+    // (or a flood of reverse-geocoding calls) with ?radius=999999.
+    private boolean validCoordinates(double lat, double lng) {
+        return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;   // false for NaN too
+    }
+
+    private double clampRadius(double radius) {
+        if (Double.isNaN(radius)) return 5;
+        return Math.min(Math.max(radius, 0.5), 50);
     }
 
     // Blank / unknown filter values mean "no filter" for the nearby search.
@@ -135,6 +151,10 @@ public class PropertyController {
         if (authentication == null) {
             return List.of();
         }
+        if (!validCoordinates(lat, lng)) {
+            return List.of();
+        }
+        radius = clampRadius(radius);
         try {
             List<Property> nearby = propertyService.findNearBy(lat, lng, radius,
                     cleanRentalType(rentalType), parseRent(rentStr), cleanGender(gender));
