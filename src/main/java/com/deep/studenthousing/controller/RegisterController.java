@@ -3,6 +3,7 @@ package com.deep.studenthousing.controller;
 import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.service.UserService;
+import com.deep.studenthousing.util.InputRules;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,9 +24,6 @@ public class RegisterController {
         this.userService = userService;
     }
 
-    private static final java.util.regex.Pattern EMAIL_PATTERN =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-
     private String registrationError(Model model, String message) {
         model.addAttribute("errorMessage", message);
         return "error-page";
@@ -42,15 +40,15 @@ public class RegisterController {
     public String register(@ModelAttribute("user") User submitted, Model model) {
         // Never save the object the browser built: it could carry an id (overwriting an
         // existing account) or role=ADMIN. Copy only the fields a visitor may choose.
-        String email = submitted.getEmail() == null ? "" : submitted.getEmail().trim();
+        String email = InputRules.normalizeEmail(submitted.getEmail());
         String name = submitted.getFullName() == null ? "" : submitted.getFullName().trim();
         String phone = submitted.getPhone() == null ? "" : submitted.getPhone().trim();
         String rawPassword = submitted.getPassword() == null ? "" : submitted.getPassword();
 
-        if (!EMAIL_PATTERN.matcher(email).matches() || email.length() > 254) {
+        if (!InputRules.isValidEmail(email)) {
             return registrationError(model, "Please enter a valid email address.");
         }
-        if (name.isEmpty() || name.length() > 100 || phone.isEmpty() || phone.length() > 20) {
+        if (name.isEmpty() || name.length() > 100 || !InputRules.isValidPhone(phone)) {
             return registrationError(model, "Please enter a valid name and phone number.");
         }
         if (rawPassword.length() < 8 || rawPassword.length() > 72) {
