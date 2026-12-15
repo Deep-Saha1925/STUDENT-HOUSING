@@ -1,5 +1,6 @@
 package com.deep.studenthousing.controller;
 
+import com.deep.studenthousing.config.DashboardUrlResolver;
 import com.deep.studenthousing.entity.Property;
 import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.service.NoticeService;
@@ -17,10 +18,12 @@ public class HomeController {
 
     private final PropertyService propertyService;
     private final NoticeService noticeService;
+    private final DashboardUrlResolver dashboardUrlResolver;
 
-    public HomeController(PropertyService propertyService, NoticeService noticeService) {
+    public HomeController(PropertyService propertyService, NoticeService noticeService, DashboardUrlResolver dashboardUrlResolver) {
         this.propertyService = propertyService;
         this.noticeService = noticeService;
+        this.dashboardUrlResolver = dashboardUrlResolver;
     }
 
     @GetMapping("/")
@@ -34,7 +37,9 @@ public class HomeController {
         // Drives the "Find Near Me" bar on the landing page — the feature is
         // gated to logged-in users (the UI shows a login prompt otherwise, and
         // PropertyController re-checks server-side).
-        model.addAttribute("loggedIn", authentication != null);
+        model.addAttribute("loggedIn", DashboardUrlResolver.isLoggedIn(authentication));
+        // Navbar / hero button target for logged-in users (null for guests).
+        model.addAttribute("dashboardUrl", dashboardUrlResolver.urlFor(authentication));
 
         // Admin notices for the banner at the top of the page (guests see only "ALL" notices).
         try {

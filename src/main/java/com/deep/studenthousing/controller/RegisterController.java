@@ -1,5 +1,6 @@
 package com.deep.studenthousing.controller;
 
+import com.deep.studenthousing.config.DashboardUrlResolver;
 import com.deep.studenthousing.entity.Role;
 import com.deep.studenthousing.entity.User;
 import com.deep.studenthousing.service.UserService;
@@ -19,9 +20,11 @@ public class RegisterController {
     @Autowired
     private PasswordEncoder passwordEncoder;
     private final UserService userService;
+    private final DashboardUrlResolver dashboardUrlResolver;
 
-    public RegisterController(UserService userService) {
+    public RegisterController(UserService userService, DashboardUrlResolver dashboardUrlResolver) {
         this.userService = userService;
+        this.dashboardUrlResolver = dashboardUrlResolver;
     }
 
     private String registrationError(Model model, String message) {
@@ -30,14 +33,20 @@ public class RegisterController {
     }
 
     @GetMapping("/register-user")
-    public String registerForm(Model model) {
+    public String registerForm(Model model, Authentication authentication) {
+        // Logged-in users cannot self-register another account.
+        String dashboard = dashboardUrlResolver.urlFor(authentication);
+        if (dashboard != null) return "redirect:" + dashboard;
 
         model.addAttribute("user", new User());
         return "register-only-user";
     }
 
     @PostMapping("/register-user")
-    public String register(@ModelAttribute("user") User submitted, Model model) {
+    public String register(@ModelAttribute("user") User submitted, Model model, Authentication authentication) {
+        String dashboard = dashboardUrlResolver.urlFor(authentication);
+        if (dashboard != null) return "redirect:" + dashboard;
+
         // Never save the object the browser built: it could carry an id (overwriting an
         // existing account) or role=ADMIN. Copy only the fields a visitor may choose.
         String email = InputRules.normalizeEmail(submitted.getEmail());
@@ -74,6 +83,4 @@ public class RegisterController {
         userService.save(user);
         return "redirect:/login?message=success";
     }
-
-
 }
