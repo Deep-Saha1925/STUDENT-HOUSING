@@ -434,7 +434,7 @@ Categories: `Cleanliness` · `Safety` · `Overcharging / payment` · `Not as adv
 - A property linked to a report must belong to that owner; an issue's property comes from the student's own confirmed booking.
 - All user text is rendered with `th:text` (escaped, no `th:utext`); all forms are `POST` with CSRF tokens.
 - Server-side limits: subject ≤ 150, messages ≤ 2000, notices ≤ 1000 characters; control characters (e.g. NUL) are stripped.
-- Rate limits, because anyone can self-register: owners 5 reports/hour and 15/day, students 3 issues/day, 100 messages per thread.
+- Rate limits, because anyone can self-register: owners 5 reports/hour and 15/day, students 3 issues/day, 100 messages per thread. Owner and student messages: 10 per 10 minutes and 50 per day.
 - When a report or issue is turned into text for someone else, **emails and phone-number-like digit strings are replaced** with `[email hidden]` / `[number hidden]`. The student's name *is* shown to the owner by design.
 
 ### 🗄️ Database
