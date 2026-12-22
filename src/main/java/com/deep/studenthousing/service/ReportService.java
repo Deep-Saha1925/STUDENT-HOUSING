@@ -35,12 +35,19 @@ public class ReportService {
     private static final int MAX_REPORTS_PER_HOUR = 5;
     private static final int MAX_REPORTS_PER_DAY = 15;
     private static final int MAX_MESSAGES_PER_REPORT = 100;
+    private static final int MAX_REPLIES_PER_10_MIN = 10;
+    private static final int MAX_REPLIES_PER_DAY = 50;
     private static final int MAX_SUBJECT = 150;
     private static final int MAX_TEXT = 2000;
 
     /** Thrown when a rate/size limit is hit; controllers turn it into a friendly message. */
     public static class LimitExceededException extends RuntimeException {
         public LimitExceededException(String message) { super(message); }
+    }
+
+    /** Thrown when someone sends replies too quickly. */
+    public static class TooManyRepliesException extends RuntimeException {
+        public TooManyRepliesException(String m) { super(m); }
     }
 
     /** Drops control characters (e.g. a NUL byte makes PostgreSQL reject the row) but keeps line breaks. */
@@ -147,6 +154,7 @@ public class ReportService {
         if (subject.isEmpty() || description.isEmpty() || subject.length() > MAX_SUBJECT || description.length() > MAX_TEXT) {
             throw new IllegalArgumentException("Subject and details are required (max " + MAX_SUBJECT + " / " + MAX_TEXT + " characters).");
         }
+        userRepository.lockById(owner.getId());
         LocalDateTime now = LocalDateTime.now();
         if (reportRepository.countByOwnerAndCreatedAtAfter(owner, now.minusHours(1)) >= MAX_REPORTS_PER_HOUR
                 || reportRepository.countByOwnerAndCreatedAtAfter(owner, now.minusDays(1)) >= MAX_REPORTS_PER_DAY) {
@@ -179,6 +187,7 @@ public class ReportService {
         if (messageRepository.countByReport(report) >= MAX_MESSAGES_PER_REPORT) {
             throw new LimitExceededException("This conversation is too long. Please start a new report.");
         }
+        checkReplyRate(owner);
         addMessage(report, owner, false, text, null);
         // The owner answered a "Need info" request -> back to the admin's queue.
         if (report.getStatus() == ReportStatus.NEED_INFO) {
@@ -228,6 +237,16 @@ public class ReportService {
         if (report.isOwnerUnread()) {
             report.setOwnerUnread(false);
             reportRepository.save(report);
+        }
+    }
+
+    /** Counts every message this user sent, across all threads, including opening messages. */
+    private void checkReplyRate(User owner) {
+        userRepository.lockById(owner.getId());
+        LocalDateTime now = LocalDateTime.now();
+        if (messageRepository.countBySenderAndCreatedAtAfter(owner, now.minusMinutes(10)) >= MAX_REPLIES_PER_10_MIN
+                || messageRepository.countBySenderAndCreatedAtAfter(owner, now.minusDays(1)) >= MAX_REPLIES_PER_DAY) {
+            throw new TooManyRepliesException("You are sending messages too quickly.");
         }
     }
 
