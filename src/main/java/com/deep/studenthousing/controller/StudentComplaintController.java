@@ -73,6 +73,8 @@ public class StudentComplaintController {
         }
         try {
             complaintService.studentReply(c, student, message);
+        } catch (ComplaintService.TooManyRepliesException e) {
+            return "redirect:/student/complaints/" + id + "?error=tooFast";
         } catch (ComplaintService.LimitExceededException e) {
             return "redirect:/student/complaints/" + id + "?error=limit";
         } catch (IllegalArgumentException e) {

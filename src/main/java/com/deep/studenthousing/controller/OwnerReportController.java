@@ -82,6 +82,8 @@ public class OwnerReportController {
         }
         try {
             reportService.ownerReply(report, owner, message);
+        } catch (ReportService.TooManyRepliesException e) {
+            return "redirect:/owner/reports/" + id + "?error=tooFast";
         } catch (ReportService.LimitExceededException e) {
             return "redirect:/owner/reports/" + id + "?error=limit";
         } catch (IllegalArgumentException e) {
