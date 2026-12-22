@@ -5,6 +5,7 @@ import com.deep.studenthousing.exception.UnauthorizedActionException;
 import com.deep.studenthousing.repository.BookingRepository;
 import com.deep.studenthousing.repository.ComplaintMessageRepository;
 import com.deep.studenthousing.repository.ComplaintRepository;
+import com.deep.studenthousing.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +19,17 @@ public class ComplaintService {
     // Abuse limits (students sign up freely, so their input is untrusted too).
     private static final int MAX_PER_DAY = 3;
     private static final int MAX_MESSAGES = 100;
+    private static final int MAX_REPLIES_PER_10_MIN = 10;
+    private static final int MAX_REPLIES_PER_DAY = 50;
     private static final int MAX_SUBJECT = 150;
     private static final int MAX_TEXT = 2000;
 
     public static class LimitExceededException extends RuntimeException {
         public LimitExceededException(String m) { super(m); }
+    }
+    /** Thrown when someone sends replies too quickly. */
+    public static class TooManyRepliesException extends RuntimeException {
+        public TooManyRepliesException(String m) { super(m); }
     }
     /** The student already has an unfinished issue about this property. */
     public static class AlreadyOpenException extends RuntimeException {
@@ -32,13 +39,16 @@ public class ComplaintService {
     private final ComplaintRepository complaintRepository;
     private final ComplaintMessageRepository messageRepository;
     private final BookingRepository bookingRepository;
+    private final UserRepository userRepository;
 
     public ComplaintService(ComplaintRepository complaintRepository,
                             ComplaintMessageRepository messageRepository,
-                            BookingRepository bookingRepository) {
+                            BookingRepository bookingRepository,
+                            UserRepository userRepository) {
         this.complaintRepository = complaintRepository;
         this.messageRepository = messageRepository;
         this.bookingRepository = bookingRepository;
+        this.userRepository = userRepository;
     }
 
     // ---------- reads ----------
@@ -92,6 +102,7 @@ public class ComplaintService {
         if (subject.isEmpty() || details.isEmpty() || subject.length() > MAX_SUBJECT || details.length() > MAX_TEXT) {
             throw new IllegalArgumentException("Subject and details are required.");
         }
+        userRepository.lockById(student.getId());
         if (complaintRepository.countByStudentAndCreatedAtAfter(student, LocalDateTime.now().minusDays(1)) >= MAX_PER_DAY) {
             throw new LimitExceededException("Too many issues raised today.");
         }
@@ -126,6 +137,7 @@ public class ComplaintService {
         if (messageRepository.countByComplaint(c) >= MAX_MESSAGES) {
             throw new LimitExceededException("This conversation is too long.");
         }
+        checkReplyRate(student);
         addMessage(c, student, false, text, null);
         c.setAdminUnread(true);
         c.setUpdatedAt(LocalDateTime.now());
@@ -170,6 +182,16 @@ public class ComplaintService {
     @Transactional
     public void markStudentRead(Complaint c) {
         if (c.isStudentUnread()) { c.setStudentUnread(false); complaintRepository.save(c); }
+    }
+
+    /** Counts every message this user sent, across all threads, including opening messages. */
+    private void checkReplyRate(User student) {
+        userRepository.lockById(student.getId());
+        LocalDateTime now = LocalDateTime.now();
+        if (messageRepository.countBySenderAndCreatedAtAfter(student, now.minusMinutes(10)) >= MAX_REPLIES_PER_10_MIN
+                || messageRepository.countBySenderAndCreatedAtAfter(student, now.minusDays(1)) >= MAX_REPLIES_PER_DAY) {
+            throw new TooManyRepliesException("You are sending messages too quickly.");
+        }
     }
 
     private void addMessage(Complaint c, User sender, boolean fromAdmin, String text, ComplaintStatus statusAfter) {
