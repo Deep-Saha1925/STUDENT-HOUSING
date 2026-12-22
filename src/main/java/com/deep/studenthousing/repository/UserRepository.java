@@ -22,4 +22,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findFirstByRole(Role role);
 
     List<User> findByRoleOrderByFullNameAsc(Role role);
+
+    /** Row lock held until the transaction ends, so one user's parallel requests are counted one at a time. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from User u where u.id = :id")
+    java.util.Optional<User> lockById(@org.springframework.data.repository.query.Param("id") Long id);
 }
